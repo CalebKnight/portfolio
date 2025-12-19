@@ -1,5 +1,41 @@
 const projects = [
   {
+    id: "accspec",
+    name: "ACCSPEC",
+    icon: "/images/project_logos/accspec.svg",
+    type: "Web Platform",
+    description:
+      "A custom CMS and quotation platform for a scaffolding company.",
+    technologies: [
+      "Next.js",
+      "React",
+      "TypeScript",
+      "PayloadCMS",
+      "Node.js",
+      "PostgreSQL",
+      "TailwindCSS",
+    ],
+    images: [
+      {
+        src: "/images/projects/accspec/a1.webp",
+        alt: "ACCSPEC website screenshot",
+      },
+      {
+        src: "/images/projects/accspec/a2.webp",
+        alt: "Projects page screenshot",
+      },
+      {
+        src: "/images/projects/accspec/a3.webp",
+        alt: "About us page screenshot",
+      },
+    ],
+    link: "https://accspec.com.au",
+    content: {
+      what: "ACCSPEC required a modern web platform to support their scaffolding hire business, including dynamic marketing content and a streamlined process for handling customer enquiries and quotations. The goal was to replace manual processes with a unified digital system while remaining flexible to evolving business needs.",
+      how: "I designed and implemented a fully custom solution using PayloadCMS as a bespoke content management system, enabling all site content to be dynamically managed. I also built an end-to-end quotation workflow that processes existing quotes through the platform, guiding customers seamlessly from enquiry to acceptance and payment. The system was developed with a strong focus on maintainability, security, and real-world operational use.",
+    },
+  },
+  {
     id: "doug-kingwell-orthopedics",
     name: "Dr. Doug Kingwell",
     icon: "/images/project_logos/doug.svg",

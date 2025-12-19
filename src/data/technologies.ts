@@ -35,6 +35,14 @@ const technologies = [
     name: "JavaScript",
     icon: "/images/logos/js.svg",
   },
+  {
+    name: "Next.js",
+    icon: "/images/logos/next.svg",
+  },
+  {
+    name: "PayloadCMS",
+    icon: "/images/logos/payload.svg",
+  }
 ];
 
 function getIcon(name: string) {
