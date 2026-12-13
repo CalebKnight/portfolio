@@ -2,7 +2,7 @@
 // After the first deploy, put the workers.dev address here, for example
 // "https://cnight-calendar.<your-subdomain>.workers.dev".
 // A VITE_CALENDAR_API build variable overrides it.
-const DEPLOYED_CALENDAR_API = "";
+const DEPLOYED_CALENDAR_API = "https://cnight-calendar.ab592769.workers.dev";
 
 export const CALENDAR_API: string = (
   (import.meta.env.VITE_CALENDAR_API as string | undefined) ||

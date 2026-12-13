@@ -26,6 +26,11 @@ const MAX_NAME = 60;
 const MAX_DESCRIPTION = 500;
 const MAX_SLOTS_PER_REQUEST = 100;
 
+// Per-IP limits, counted over the last hour.
+const BOOKING_ATTEMPTS_PER_HOUR = 10;
+const ADMIN_FAILURES_PER_HOUR = 10;
+const HOUR_MS = 60 * 60 * 1000;
+
 class HttpError extends Error {
   constructor(
     public status: number,
@@ -111,6 +116,12 @@ async function listPublicSlots(env: Env): Promise<Response> {
 async function createBooking(request: Request, env: Env): Promise<Response> {
   if (!env.FRIEND_CODE) throw new HttpError(503, "Bookings aren't open yet");
 
+  const limitKey = await attemptKey("booking", request);
+  if ((await countAttempts(env, limitKey, HOUR_MS)) >= BOOKING_ATTEMPTS_PER_HOUR) {
+    throw new HttpError(429, "Too many tries. Give it an hour and try again.");
+  }
+  await recordAttempt(env, limitKey);
+
   const body = await readJson(request);
   const code = String(body.code ?? "").trim();
   if (!(await safeEqual(code, env.FRIEND_CODE))) {
@@ -152,9 +163,14 @@ async function createBooking(request: Request, env: Env): Promise<Response> {
 
 async function requireAdmin(request: Request, env: Env): Promise<void> {
   if (!env.ADMIN_TOKEN) throw new HttpError(503, "Admin isn't set up yet");
+  const limitKey = await attemptKey("admin-fail", request);
+  if ((await countAttempts(env, limitKey, HOUR_MS)) >= ADMIN_FAILURES_PER_HOUR) {
+    throw new HttpError(429, "Too many wrong passwords. Try again in an hour.");
+  }
   const header = request.headers.get("Authorization") ?? "";
   const token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
   if (!(await safeEqual(token, env.ADMIN_TOKEN))) {
+    await recordAttempt(env, limitKey);
     throw new HttpError(401, "Wrong admin password");
   }
 }
@@ -274,6 +290,31 @@ function cleanText(value: unknown, max: number): string {
     .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "")
     .trim()
     .slice(0, max);
+}
+
+/** Rate-limit key for this kind of request from this IP. The IP is stored only as a hash. */
+async function attemptKey(kind: string, request: Request): Promise<string> {
+  const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip));
+  const hex = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `${kind}:${hex}`;
+}
+
+async function countAttempts(env: Env, key: string, windowMs: number): Promise<number> {
+  const since = new Date(Date.now() - windowMs).toISOString();
+  const row = await env.DB.prepare(`SELECT COUNT(*) AS n FROM attempts WHERE key = ? AND created_at > ?`)
+    .bind(key, since)
+    .first<{ n: number }>();
+  return row?.n ?? 0;
+}
+
+async function recordAttempt(env: Env, key: string): Promise<void> {
+  const now = new Date();
+  const dayAgo = new Date(now.getTime() - 24 * HOUR_MS).toISOString();
+  await env.DB.batch([
+    env.DB.prepare(`INSERT INTO attempts (key, created_at) VALUES (?, ?)`).bind(key, now.toISOString()),
+    env.DB.prepare(`DELETE FROM attempts WHERE created_at < ?`).bind(dayAgo),
+  ]);
 }
 
 /** Compares two secrets without leaking how much of them matched. */
