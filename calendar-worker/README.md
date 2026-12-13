@@ -1,7 +1,7 @@
 # cnight-calendar
 
 A small Cloudflare Worker with a D1 database behind the booking calendar at
-`/calendar` on cnight.com.au. Friends see free and taken evening slots and claim
+`/calendar` on cknight.com.au. Friends see free and taken evening slots and claim
 one with their name, a category and a short plan. Nobody but the admin sees who
 booked or what for.
 
