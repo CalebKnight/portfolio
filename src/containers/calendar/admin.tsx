@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import classNames from "classnames";
 import {
   AdminSlot,
@@ -25,38 +25,43 @@ export default function CalendarAdmin() {
   const [tokenInput, setTokenInput] = useState("");
   const [slots, setSlots] = useState<AdminSlot[]>([]);
   const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
 
-  const load = useCallback(async () => {
-    if (!token) return;
-    setLoading(true);
-    try {
-      const data = await calendarFetch<{ slots: AdminSlot[] }>(
-        "/api/admin/slots",
-        { adminToken: token }
-      );
-      setSlots(data.slots);
-      setError("");
-    } catch (err) {
-      if (err instanceof CalendarError && err.status === 401) {
-        sessionStorage.removeItem(TOKEN_KEY);
-        setToken("");
-      }
-      setError((err as Error).message);
-    } finally {
-      setLoading(false);
-    }
-  }, [token]);
+  const [reloadKey, setReloadKey] = useState(0);
+  const load = () => setReloadKey((key) => key + 1);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    if (!token) return;
+    let active = true;
+    calendarFetch<{ slots: AdminSlot[] }>("/api/admin/slots", {
+      adminToken: token,
+    })
+      .then((data) => {
+        if (!active) return;
+        setSlots(data.slots);
+        setError("");
+      })
+      .catch((err: Error) => {
+        if (!active) return;
+        if (err instanceof CalendarError && err.status === 401) {
+          sessionStorage.removeItem(TOKEN_KEY);
+          setToken("");
+        }
+        setError(err.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [token, reloadKey]);
 
   async function remove(path: string, question: string) {
     if (!window.confirm(question)) return;
     try {
       await calendarFetch(path, { method: "DELETE", adminToken: token });
-      await load();
+      load();
     } catch (err) {
       setError((err as Error).message);
     }

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import classNames from "classnames";
 import {
@@ -28,25 +28,30 @@ export default function Calendar() {
   const [selected, setSelected] = useState<PublicSlot | null>(null);
   const [booked, setBooked] = useState<PublicSlot | null>(null);
 
-  const load = useCallback(async () => {
-    try {
-      const data = await calendarFetch<{
-        slots: PublicSlot[];
-        categories?: string[];
-      }>("/api/slots");
-      setSlots(data.slots);
-      if (data.categories?.length) setCategories(data.categories);
-      setLoadError("");
-    } catch (error) {
-      setLoadError((error as Error).message);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+  const [reloadKey, setReloadKey] = useState(0);
+  const reload = () => setReloadKey((key) => key + 1);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    let active = true;
+    calendarFetch<{ slots: PublicSlot[]; categories?: string[] }>(
+      "/api/slots"
+    )
+      .then((data) => {
+        if (!active) return;
+        setSlots(data.slots);
+        if (data.categories?.length) setCategories(data.categories);
+        setLoadError("");
+      })
+      .catch((error: Error) => {
+        if (active) setLoadError(error.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [reloadKey]);
 
   // A shared link like /calendar?code=xyz fills in the friend code.
   useEffect(() => {
@@ -155,9 +160,9 @@ export default function Calendar() {
           onBooked={() => {
             setBooked(selected);
             setSelected(null);
-            load();
+            reload();
           }}
-          onSlotGone={load}
+          onSlotGone={reload}
         />
       )}
     </div>

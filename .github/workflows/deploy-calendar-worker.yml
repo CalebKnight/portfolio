@@ -47,7 +47,7 @@ jobs:
             exit 1
           fi
 
-      - run: npm ci --no-audit --no-fund
+      - run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Typecheck
         run: npx tsc --noEmit
