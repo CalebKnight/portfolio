@@ -1,5 +1,12 @@
 import { Routes, Route, useLocation } from "react-router-dom";
-import { Development, Profile, Projects, Work } from "./containers";
+import {
+  Calendar,
+  CalendarAdmin,
+  Development,
+  Profile,
+  Projects,
+  Work,
+} from "./containers";
 import { Background, StaticRouterIcon } from "./components";
 import {
   CloudIcon,
@@ -110,6 +117,8 @@ function App() {
           <Route path="/development" Component={Development}></Route>
           <Route path="/projects" Component={Projects}></Route>
           <Route path="/projects/*" Component={Work}></Route>
+          <Route path="/calendar" Component={Calendar}></Route>
+          <Route path="/calendar/admin" Component={CalendarAdmin}></Route>
         </Routes>
       </div>
 

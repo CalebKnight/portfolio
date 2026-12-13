@@ -1,0 +1,19 @@
+name = "cnight-calendar"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+workers_dev = true
+
+[vars]
+# Sites allowed to call this API from a browser.
+ALLOWED_ORIGINS = "https://cnight.com.au,https://www.cnight.com.au,http://localhost:3000"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "cnight-calendar"
+# The deploy workflow swaps this placeholder for the real database id.
+database_id = "__D1_DATABASE_ID__"
+migrations_dir = "migrations"
+
+# Secrets, set by the deploy workflow (never commit them):
+#   FRIEND_CODE  - code friends type to book a slot
+#   ADMIN_TOKEN  - password for /calendar/admin
