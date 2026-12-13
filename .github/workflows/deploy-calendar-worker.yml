@@ -69,7 +69,15 @@ jobs:
         run: npx wrangler d1 migrations apply cnight-calendar --remote
 
       - name: Deploy
-        run: npx wrangler deploy
+        run: |
+          set -o pipefail
+          npx wrangler deploy | tee deploy.log
+          url=$(grep -o 'https://[a-z0-9.-]*\.workers\.dev' deploy.log | head -n1)
+          if [ -z "$url" ]; then
+            echo "::error::Could not find the Worker's workers.dev address in the deploy output"
+            exit 1
+          fi
+          echo "WORKER_URL=$url" >> "$GITHUB_ENV"
 
       - name: Set secrets
         env:
@@ -78,3 +86,39 @@ jobs:
         run: |
           printf '%s' "$FRIEND_CODE" | npx wrangler secret put FRIEND_CODE
           printf '%s' "$ADMIN_TOKEN" | npx wrangler secret put ADMIN_TOKEN
+
+      - name: Test a booking end to end
+        env:
+          FRIEND_CODE: ${{ secrets.CALENDAR_FRIEND_CODE }}
+          ADMIN_TOKEN: ${{ secrets.CALENDAR_ADMIN_TOKEN }}
+        run: |
+          set -euo pipefail
+          sleep 15 # let the new secrets reach the edge
+          api="$WORKER_URL/api"
+          auth="Authorization: Bearer $ADMIN_TOKEN"
+          start="2099-01-01T10:00:00.000Z"
+          end="2099-01-01T11:00:00.000Z"
+
+          curl -fsS -X POST -H "$auth" -H "Content-Type: application/json" "$api/admin/slots" \
+            -d "{\"slots\":[{\"startsAt\":\"$start\",\"endsAt\":\"$end\"}]}" > /dev/null
+          id=$(curl -fsS -H "$auth" "$api/admin/slots" \
+            | jq -r --arg s "$start" '[.slots[] | select(.startsAt == $s and .booking == null)] | last | .id')
+          [ -n "$id" ] && [ "$id" != "null" ] || { echo "::error::Test slot was not created"; exit 1; }
+          trap 'curl -fsS -X DELETE -H "$auth" "$api/admin/slots/$id" > /dev/null || true' EXIT
+
+          jq -n --argjson id "$id" --arg code "$FRIEND_CODE" \
+            '{slotId: $id, name: "Deploy check", category: "other", description: "Automatic test booking, removed straight away", code: $code}' \
+            | curl -fsS -X POST -H "Content-Type: application/json" "$api/bookings" -d @- > /dev/null
+
+          taken=$(curl -fsS "$api/slots" | jq -r --argjson id "$id" '.slots[] | select(.id == $id) | .taken')
+          [ "$taken" = "true" ] || { echo "::error::Test booking did not show as taken"; exit 1; }
+          if curl -fsS "$api/slots" | grep -q "Deploy check"; then
+            echo "::error::The public slot list leaked booking details"
+            exit 1
+          fi
+
+          curl -fsS -X DELETE -H "$auth" "$api/admin/slots/$id" > /dev/null
+          trap - EXIT
+          left=$(curl -fsS "$api/slots" | jq --argjson id "$id" '[.slots[] | select(.id == $id)] | length')
+          [ "$left" = "0" ] || { echo "::error::Test slot was not removed"; exit 1; }
+          echo "Booking round trip passed and the test slot was removed."
